@@ -1,0 +1,56 @@
+# Tom Magrino's Jujutsu (jj) configuration
+"$schema" = "https://jj-vcs.github.io/jj/latest/config-schema.json"
+
+[user]
+name = "Tom Magrino"
+email = "bluewres@gmail.com"
+
+[ui]
+editor = "nvim"
+default-command = "log"
+paginate = "auto"
+diff-formatter = "difft"
+diff-editor = ":builtin"
+merge-editor = "nvimdiff"
+
+[git]
+colocate = true
+
+[templates]
+git_push_bookmark = '"tmagrino/" ++ change_id.short()'
+
+[merge-tools.nvimdiff]
+program = "nvim"
+merge-args = [
+  "-f",
+  "-d",
+  "$output",
+  "-M",
+  "$left",
+  "$base",
+  "$right",
+  "-c",
+  "wincmd J",
+  "-c",
+  "set modifiable",
+  "-c",
+  "set write",
+  "-c",
+  "/<<<<<</+2",
+]
+merge-tool-edits-conflict-markers = true
+edit-args = ["-f", "-d", "$left", "$right"]
+
+[revset-aliases]
+"closest_bookmark(to)" = "heads(::to & bookmarks())"
+"closest_pushable(to)" = 'heads(::to & mutable() & ~description(exact:"") & (~empty() | merges()))'
+"wip()" = "mutable() & mine()"
+
+[aliases]
+# Advance the closest ancestor bookmark to the nearest non-empty described commit
+tug = ["bookmark", "move", "--from", "closest_bookmark(@)", "--to", "closest_pushable(@)"]
+l = ["log"]
+la = ["log", "-r", "all()"]
+s = ["status"]
+# Built-in color-words diff fallback when structural difftastic output isn't needed
+cw = ["diff", "--color-words"]

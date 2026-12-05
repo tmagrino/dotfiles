@@ -88,6 +88,46 @@ prompt_context() {
   fi
 }
 
+# Jujutsu (jj): change ID, bookmarks, empty/conflict/divergent status (fast mode)
+# Returns 0 when inside a jj repo so build_prompt can skip duplicate git segment in colocated repos
+prompt_jj() {
+  (( $+commands[jj] )) || return 1
+  local info tpl
+  tpl='change_id.shortest(4) ++ "|" ++ bookmarks.join(",") ++ "|" ++ if(conflict, "1", "0") ++ "|" ++ if(divergent, "1", "0") ++ "|" ++ if(empty, "1", "0")'
+  if (( $+functions[jj_prompt_template] )); then
+    info=$(jj_prompt_template "$tpl") || return 1
+  else
+    info=$(command jj --no-pager --ignore-working-copy log --no-graph -r @ -T "$tpl" 2>/dev/null) || return 1
+  fi
+  [[ -n "$info" ]] || return 1
+
+  local change_id bookmarks conflict divergent is_empty
+  IFS='|' read -r change_id bookmarks conflict divergent is_empty <<< "$info"
+
+  local PL_BRANCH_CHAR
+  () {
+    local LC_ALL="" LC_CTYPE="en_US.UTF-8"
+    PL_BRANCH_CHAR=$'\ue0a0'         # 
+  }
+
+  local flags=""
+  if [[ "$conflict" == "1" || "$divergent" == "1" ]]; then
+    prompt_segment red white
+    [[ "$conflict" == "1" ]] && flags+=" ✘"
+    [[ "$divergent" == "1" ]] && flags+=" ◇"
+  elif [[ "$is_empty" == "0" ]]; then
+    prompt_segment yellow black
+    flags+=" ●"
+  else
+    prompt_segment green black
+  fi
+
+  local label="${PL_BRANCH_CHAR} jj:${change_id}"
+  [[ -n "$bookmarks" ]] && label+=" (${bookmarks})"
+  echo -n "${label}${flags}"
+  return 0
+}
+
 # Git: branch/detached head, dirty status
 prompt_git() {
   (( $+commands[git] )) || return
@@ -228,7 +268,7 @@ build_prompt() {
 	prompt_time
   prompt_context
   prompt_dir
-  prompt_git
+  prompt_jj || prompt_git
   prompt_bzr
   prompt_hg
   prompt_end

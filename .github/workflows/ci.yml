@@ -1,0 +1,92 @@
+name: Validate Dotfiles
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Lint, Format & Smoke Tests
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh vim tmux shellcheck jq curl unzip
+
+      - name: Install Neovim, jj, shfmt, stylua, and taplo
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          TMP=$(mktemp -d)
+          trap 'rm -rf "$TMP"' EXIT
+
+          api_get() {
+            curl -sSf -H "Authorization: Bearer $GH_TOKEN" "$1"
+          }
+
+          # Neovim (latest stable)
+          NVIM_URL=$(api_get https://api.github.com/repos/neovim/neovim/releases/latest \
+            | jq -r '.assets[] | select(.name == "nvim-linux-x86_64.tar.gz" or .name == "nvim-linux64.tar.gz") | .browser_download_url' | head -n 1)
+          curl -sSfL "$NVIM_URL" -o "$TMP/nvim.tar.gz"
+          mkdir -p "$HOME/.local/nvim"
+          tar -C "$HOME/.local/nvim" --strip-components=1 -xzf "$TMP/nvim.tar.gz"
+          ln -sf "$HOME/.local/nvim/bin/nvim" "$HOME/.local/bin/nvim"
+
+          # Jujutsu (jj)
+          JJ_URL=$(api_get https://api.github.com/repos/jj-vcs/jj/releases/latest \
+            | jq -r '.assets[] | select(.name | test("x86_64-unknown-linux-musl\\.tar\\.gz$")) | .browser_download_url' | head -n 1)
+          curl -sSfL "$JJ_URL" -o "$TMP/jj.tar.gz"
+          tar -C "$TMP" -xzf "$TMP/jj.tar.gz"
+          install -m 755 "$(find "$TMP" -name jj -type f | head -n 1)" "$HOME/.local/bin/jj"
+
+          # shfmt
+          SHFMT_TAG=$(api_get https://api.github.com/repos/mvdan/sh/releases/latest | jq -r .tag_name)
+          curl -sSfL "https://github.com/mvdan/sh/releases/download/${SHFMT_TAG}/shfmt_${SHFMT_TAG}_linux_amd64" \
+            -o "$HOME/.local/bin/shfmt"
+          chmod +x "$HOME/.local/bin/shfmt"
+
+          # stylua
+          STYLUA_URL=$(api_get https://api.github.com/repos/JohnnyMorganz/StyLua/releases/latest \
+            | jq -r '.assets[] | select(.name | test("linux-x86_64\\.zip$")) | .browser_download_url' | head -n 1)
+          curl -sSfL "$STYLUA_URL" -o "$TMP/stylua.zip"
+          unzip -q "$TMP/stylua.zip" -d "$TMP/stylua"
+          install -m 755 "$TMP/stylua/stylua" "$HOME/.local/bin/stylua"
+
+          # taplo
+          TAPLO_URL=$(api_get https://api.github.com/repos/tamasfe/taplo/releases/latest \
+            | jq -r '.assets[] | select(.name == "taplo-linux-x86_64.gz") | .browser_download_url' | head -n 1)
+          curl -sSfL "$TAPLO_URL" | gunzip > "$HOME/.local/bin/taplo"
+          chmod +x "$HOME/.local/bin/taplo"
+
+      - name: Cache Neovim lazy.nvim plugins
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/nvim/lazy
+          key: ${{ runner.os }}-nvim-lazy-${{ hashFiles('nvim/lazy-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-nvim-lazy-
+
+      - name: Sync Neovim plugins headless
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.config" "$HOME/.backup-vim"
+          ln -sfnT "$GITHUB_WORKSPACE/nvim" "$HOME/.config/nvim"
+          nvim --headless "+Lazy! sync" +qa
+
+      - name: Run full dotfiles validation suite (strict mode)
+        env:
+          CI: "true"
+          NVIM_FULL_TEST: "1"
+        run: make test

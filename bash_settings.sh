@@ -11,8 +11,8 @@ fi
 _path_prepend() {
 	[ -d "$1" ] || return
 	case ":$PATH:" in
-		*":$1:"*) ;;
-		*) export PATH="$1:$PATH" ;;
+	*":$1:"*) ;;
+	*) export PATH="$1:$PATH" ;;
 	esac
 }
 
@@ -22,7 +22,7 @@ parse_jj_status() {
 	local info change_id bookmarks conflict divergent is_empty flags=""
 	info=$(jj --no-pager --ignore-working-copy log --no-graph -r @ -T 'change_id.shortest(4) ++ "|" ++ bookmarks.join(",") ++ "|" ++ if(conflict, "1", "0") ++ "|" ++ if(divergent, "1", "0") ++ "|" ++ if(empty, "1", "0")' 2>/dev/null) || return 1
 	[ -n "$info" ] || return 1
-	IFS='|' read -r change_id bookmarks conflict divergent is_empty <<< "$info"
+	IFS='|' read -r change_id bookmarks conflict divergent is_empty <<<"$info"
 	[ "$is_empty" = "0" ] && flags="*"
 	[ "$conflict" = "1" ] && flags="${flags}!"
 	[ "$divergent" = "1" ] && flags="${flags}?"
@@ -36,8 +36,8 @@ parse_jj_status() {
 parse_git_branch() {
 	local DIRTY="" STATUS branch
 	STATUS=$(git status --porcelain 2>/dev/null) || return
-	[ -z "$(printf '%s\n' "$STATUS" | grep -e '^.M')" ] || DIRTY="*"
-	[ -z "$(printf '%s\n' "$STATUS" | grep -e '^[MDA]')" ] || DIRTY="${DIRTY}+"
+	printf '%s\n' "$STATUS" | grep -q -e '^.M' && DIRTY="*"
+	printf '%s\n' "$STATUS" | grep -q -e '^[MDA]' && DIRTY="${DIRTY}+"
 	branch=$(git symbolic-ref --short HEAD 2>/dev/null || git rev-parse --short HEAD 2>/dev/null)
 	[ -n "$branch" ] && echo "[$branch$DIRTY]"
 }
@@ -84,8 +84,8 @@ export PAGER="less"
 
 # Stop here for non-interactive shells
 case "$-" in
-	*i*) ;;
-	*) return ;;
+*i*) ;;
+*) return ;;
 esac
 
 # Bash-specific interactive settings
@@ -94,6 +94,7 @@ if [ -n "${BASH_VERSION:-}" ]; then
 	shopt -s checkwinsize
 
 	# Bash Prompt
+	# shellcheck disable=SC2034
 	PS1_ES=0
 	PROMPT_COMMAND='PS1_ES=$?'
 	PS1_TIME="\[$Cyan\][\@]\[$Color_Off\]"
@@ -101,6 +102,7 @@ if [ -n "${BASH_VERSION:-}" ]; then
 	PS1_HOST="\[$Blue\]\h\[$Color_Off\]"
 	PS1_CWD="\[$Green\]\w\[$Color_Off\]"
 	PS1_VCS="\[$Purple\]\$(parse_vcs)"
+	# shellcheck disable=SC2016
 	PS1_END_COLOR='$(if [[ $PS1_ES -eq 0 ]]; then echo -ne "\[$Green\]"; else echo -ne "\[$Red\]"; fi)'
 	PS1_END="$PS1_END_COLOR\$\[$Color_Off\]"
 	PS1="$PS1_TIME $PS1_USER@$PS1_HOST:$PS1_CWD $PS1_VCS$PS1_END "

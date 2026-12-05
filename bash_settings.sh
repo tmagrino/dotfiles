@@ -16,7 +16,23 @@ _path_prepend() {
 	esac
 }
 
-# Git/SVN info helpers for Bash prompt
+# Git/JJ/SVN info helpers for Bash prompt
+parse_jj_status() {
+	command -v jj >/dev/null 2>&1 || return 1
+	local info change_id bookmarks conflict divergent is_empty flags=""
+	info=$(jj --no-pager --ignore-working-copy log --no-graph -r @ -T 'change_id.shortest(4) ++ "|" ++ bookmarks.join(",") ++ "|" ++ if(conflict, "1", "0") ++ "|" ++ if(divergent, "1", "0") ++ "|" ++ if(empty, "1", "0")' 2>/dev/null) || return 1
+	[ -n "$info" ] || return 1
+	IFS='|' read -r change_id bookmarks conflict divergent is_empty <<< "$info"
+	[ "$is_empty" = "0" ] && flags="*"
+	[ "$conflict" = "1" ] && flags="${flags}!"
+	[ "$divergent" = "1" ] && flags="${flags}?"
+	if [ -n "$bookmarks" ]; then
+		echo "[jj:${change_id}(${bookmarks})${flags}]"
+	else
+		echo "[jj:${change_id}${flags}]"
+	fi
+}
+
 parse_git_branch() {
 	local DIRTY="" STATUS branch
 	STATUS=$(git status --porcelain 2>/dev/null) || return
@@ -37,6 +53,11 @@ parse_svn_revision() {
 
 parse_vcs() {
 	local STATUS
+	STATUS="$(parse_jj_status)"
+	if [ -n "$STATUS" ]; then
+		echo "$STATUS"
+		return
+	fi
 	STATUS="$(parse_git_branch)$(parse_svn_revision)"
 	if [ -n "$STATUS" ]; then
 		echo "$STATUS"

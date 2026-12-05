@@ -1,5 +1,10 @@
 # Tom Magrino's Zsh configuration
 
+# Ensure user toolchains are on PATH before Oh My Zsh plugins check for binaries (e.g. jj)
+[ -f "$HOME/.local/bin/env" ] && source "$HOME/.local/bin/env"
+[ -f "$HOME/.cargo/env" ] && source "$HOME/.cargo/env"
+[ -d "$HOME/.local/go/bin" ] && export PATH="$HOME/.local/go/bin:$HOME/go/bin:$PATH"
+
 # Path to Oh My Zsh installation
 export ZSH="$HOME/.oh-my-zsh"
 
@@ -12,8 +17,13 @@ CASE_SENSITIVE="true"
 # Command execution timestamp in history output
 HIST_STAMPS="mm/dd/yyyy"
 
+# Keep prompt fast and avoid noisy working-copy snapshots on every prompt render
+zstyle ':omz:plugins:jj' ignore-working-copy yes
+# Keep async git prompt working when wrapped with jj-first fallback
+zstyle ':omz:alpha:lib:git' async-prompt force
+
 # Plugins
-plugins=(git tmux screen virtualenv mosh docker)
+plugins=(git jj tmux screen virtualenv mosh docker)
 
 if [ -f "$ZSH/oh-my-zsh.sh" ]; then
   source "$ZSH/oh-my-zsh.sh"
@@ -29,10 +39,7 @@ if [ -f "$DOTFILES_DIR/bash_settings.sh" ]; then
   source "$DOTFILES_DIR/bash_settings.sh"
 fi
 
-# Toolchains
-[ -f "$HOME/.local/bin/env" ] && source "$HOME/.local/bin/env"
-[ -f "$HOME/.cargo/env" ] && source "$HOME/.cargo/env"
-
+# Node.js via nvm
 export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && source "$NVM_DIR/nvm.sh"
 [ -s "$NVM_DIR/bash_completion" ] && source "$NVM_DIR/bash_completion"

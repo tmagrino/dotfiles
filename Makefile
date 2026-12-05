@@ -70,8 +70,14 @@ install-jj: ~/.config/jj/config.toml
 	mkdir -p ~/.config/jj
 	ln -sfn $(mkfile_dir)/jj/config.toml ~/.config/jj/config.toml
 
+# Git hooks (runs make test before `git push`)
+install-hooks:
+	@if [ -d "$(mkfile_dir)/.git" ]; then \
+		git -C "$(mkfile_dir)" config core.hooksPath .githooks; \
+	fi
+
 # All
-install: install-bash install-zsh install-vim install-nvim install-screen install-tmux install-jj
+install: install-bash install-zsh install-vim install-nvim install-screen install-tmux install-jj install-hooks
 
 # Validation
 test:
@@ -85,4 +91,4 @@ clean:
 		if [ -L "$$f" ]; then rm -v "$$f"; fi; \
 	done
 
-.PHONY: default install clean test check-fast install-bash install-zsh install-vim install-nvim install-screen install-tmux install-jj
+.PHONY: default install clean test check-fast install-hooks install-bash install-zsh install-vim install-nvim install-screen install-tmux install-jj

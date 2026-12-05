@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Git pre-push hook: validate dotfiles before pushing
+set -euo pipefail
+
+if [ "${SKIP_DOTFILES_HOOK:-0}" = "1" ]; then
+	exit 0
+fi
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+exec "$REPO_ROOT/scripts/check.sh"

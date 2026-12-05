@@ -9,7 +9,7 @@ fi
 
 # Helper to add directories to PATH without duplicates
 _path_prepend() {
-	[ -d "$1" ] || return
+	[ -d "$1" ] || return 0
 	case ":$PATH:" in
 	*":$1:"*) ;;
 	*) export PATH="$1:$PATH" ;;
@@ -53,12 +53,12 @@ parse_svn_revision() {
 
 parse_vcs() {
 	local STATUS
-	STATUS="$(parse_jj_status)"
+	STATUS="$(parse_jj_status || true)"
 	if [ -n "$STATUS" ]; then
 		echo "$STATUS"
 		return
 	fi
-	STATUS="$(parse_git_branch)$(parse_svn_revision)"
+	STATUS="$(parse_git_branch || true)$(parse_svn_revision || true)"
 	if [ -n "$STATUS" ]; then
 		echo "$STATUS"
 	else

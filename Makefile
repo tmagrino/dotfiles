@@ -73,9 +73,16 @@ install-jj: ~/.config/jj/config.toml
 # All
 install: install-bash install-zsh install-vim install-nvim install-screen install-tmux install-jj
 
+# Validation
+test:
+	@./scripts/check.sh
+
+check-fast:
+	@./scripts/check.sh --fast
+
 clean:
 	@for f in ~/.zshrc ~/.oh-my-zsh/custom/themes/agnoster-bluewres.zsh-theme ~/.vimrc ~/.vim ~/.config/nvim ~/.config/jj/config.toml ~/.screenrc ~/.tmux.conf ~/.tmux.conf.local; do \
 		if [ -L "$$f" ]; then rm -v "$$f"; fi; \
 	done
 
-.PHONY: default install clean install-bash install-zsh install-vim install-nvim install-screen install-tmux install-jj
+.PHONY: default install clean test check-fast install-bash install-zsh install-vim install-nvim install-screen install-tmux install-jj

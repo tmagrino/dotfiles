@@ -68,6 +68,6 @@ On_IRed='\e[0;101m'     # Red
 On_IGreen='\e[0;102m'   # Green
 On_IYellow='\e[0;103m'  # Yellow
 On_IBlue='\e[0;104m'    # Blue
-On_IPurple='\e[10;95m'  # Purple
+On_IPurple='\e[0;105m'  # Purple
 On_ICyan='\e[0;106m'    # Cyan
 On_IWhite='\e[0;107m'   # White

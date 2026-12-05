@@ -1,49 +1,74 @@
-# Generic "Host Independent" Bash Settings
+# Generic "Host Independent" Shell Settings (sourced by both Bash and Zsh)
 
-source ~/dotfiles/bash_colors.sh
+DOTFILES_DIR="${DOTFILES_DIR:-$HOME/dotfiles}"
 
-# Interesting little set of functions for git/svn info.
-function parse_git_branch() {
-	local DIRTY STATUS
-	STATUS=$(git status --porcelain 2>/dev/null)
-	[ $? -eq 128 ] && return
-	[ -z "$(echo "$STATUS" | grep -e '^.M')" 	] || DIRTY="*"
-	[ -z "$(echo "$STATUS" | grep -e '^[MDA]')" 	] || DIRTY="${DIRTY}+"
-	[ -z "$(git stash list)" ]
-	echo "[$(git branch 2>/dev/null | sed -e '/^[^*]/d' -e 's/* //')$DIRTY]"
+if [ -f "$DOTFILES_DIR/bash_colors.sh" ]; then
+	# shellcheck source=bash_colors.sh
+	source "$DOTFILES_DIR/bash_colors.sh"
+fi
+
+# Helper to add directories to PATH without duplicates
+_path_prepend() {
+	[ -d "$1" ] || return
+	case ":$PATH:" in
+		*":$1:"*) ;;
+		*) export PATH="$1:$PATH" ;;
+	esac
 }
 
-function parse_svn_revision() {
-	local DIRTY REV=$(svn info 2>/dev/null | grep Revision | sed -e 's/Revision: //')
-	[ "$REV" ] || return
-	[ "$(svn st | grep -e '^ \?[M?] ')" ] && DIRTY='*'
+# Git/SVN info helpers for Bash prompt
+parse_git_branch() {
+	local DIRTY="" STATUS branch
+	STATUS=$(git status --porcelain 2>/dev/null) || return
+	[ -z "$(printf '%s\n' "$STATUS" | grep -e '^.M')" ] || DIRTY="*"
+	[ -z "$(printf '%s\n' "$STATUS" | grep -e '^[MDA]')" ] || DIRTY="${DIRTY}+"
+	branch=$(git symbolic-ref --short HEAD 2>/dev/null || git rev-parse --short HEAD 2>/dev/null)
+	[ -n "$branch" ] && echo "[$branch$DIRTY]"
+}
+
+parse_svn_revision() {
+	command -v svn >/dev/null 2>&1 || return
+	local DIRTY="" REV
+	REV=$(svn info 2>/dev/null | sed -n 's/^Revision: //p')
+	[ -n "$REV" ] || return
+	svn st 2>/dev/null | grep -q -e '^ \?[M?] ' && DIRTY='*'
 	echo "[r$REV$DIRTY]"
 }
 
-# Pretty sure this is broken (still)
-#function parse_hg_branch() {
-#	local STATUS DIRTY=""
-#	STATUS=$(hg status 2>/dev/null)
-#	[[ `hg branch 2>/dev/null` ]] || return
-#	[ -z "$(echo "$STATUS" | grep -e '^[^?]')" ] || DIRTY="${DIRTY}+"
-#	echo "[$(hg branch 2>/dev/null | awk '{print $1}')$DIRTY]"
-#}
-
-function parse_vcs {
+parse_vcs() {
 	local STATUS
-	STATUS="$(parse_git_branch)$(parse_svn_revision)$(parse_hg_branch)"
-	if [ "$STATUS" ]; then
-		echo $STATUS
+	STATUS="$(parse_git_branch)$(parse_svn_revision)"
+	if [ -n "$STATUS" ]; then
+		echo "$STATUS"
 	else
 		echo "[-]"
 	fi
 }
 
-# Check for an interactive session (What?)
-[ -z "$PS1" ] && return
+# Path additions (deduplicated)
+_path_prepend "$HOME/bin"
+_path_prepend "$HOME/.local/bin"
+_path_prepend "$HOME/.local/go/bin"
+_path_prepend "$HOME/go/bin"
+_path_prepend "$HOME/.cargo/bin"
 
-# Bash specifics
-if [[ $SHELL == "/bin/bash" ]]; then
+# Preferred editor
+export EDITOR="vim"
+if command -v nvim >/dev/null 2>&1; then
+	alias vim="nvim"
+	export EDITOR="nvim"
+fi
+export VISUAL="$EDITOR"
+export PAGER="less"
+
+# Stop here for non-interactive shells
+case "$-" in
+	*i*) ;;
+	*) return ;;
+esac
+
+# Bash-specific interactive settings
+if [ -n "${BASH_VERSION:-}" ]; then
 	# Make bash check the window size after each command
 	shopt -s checkwinsize
 
@@ -58,41 +83,18 @@ if [[ $SHELL == "/bin/bash" ]]; then
 	PS1_END_COLOR='$(if [[ $PS1_ES -eq 0 ]]; then echo -ne "\[$Green\]"; else echo -ne "\[$Red\]"; fi)'
 	PS1_END="$PS1_END_COLOR\$\[$Color_Off\]"
 	PS1="$PS1_TIME $PS1_USER@$PS1_HOST:$PS1_CWD $PS1_VCS$PS1_END "
+
+	# Enable fzf keybindings/completion if available
+	if command -v fzf >/dev/null 2>&1; then
+		eval "$(fzf --bash 2>/dev/null)" || true
+	fi
 fi
 
 # Useful Aliases
 alias ls='ls --color=auto'
 alias emacs='emacs -nw'
 alias info='info --vi-keys'
-alias pdb='python -m pdb'
+alias pdb='python3 -m pdb'
 alias pdb3='python3 -m pdb'
 alias rm='rm -I'
-
-export EDITOR="vim"
-
-# If neovim is available, alias vim with that
-if hash nvim ; then
-	alias vim="nvim"
-	export EDITOR="nvim"
-fi
-
-export VISUAL=$EDITOR # Stupid legacy variable for the same shit.
-export PAGER="less"
-
-# Add ~/bin to PATH if it exists
-if [ -d ~/bin ] ; then
-	export PATH=$PATH":"$HOME"/bin"
-fi
-
-# Add Ruby gems to PATH if it exists
-if [ -d ~/.gem ] ; then
-	export PATH=$PATH":"$HOME"/.gem/ruby/2.4.0/bin"
-fi
-
-# Add an alias to save the last command into a file.
 alias getlast='fc -nl $((HISTCMD - 1))'
-
-# Add local pip scripts to PATH if it exists
-if [ -d ~/.local/bin ] ; then
-	export PATH=$PATH":"$HOME"/.local/bin"
-fi

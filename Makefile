@@ -63,12 +63,19 @@ install-tmux: ~/.tmux ~/.tmux.conf ~/.tmux.conf.local
 ~/.tmux.conf.local: $(mkfile_dir)/tmux.conf.local
 	ln -sfn $(mkfile_dir)/tmux.conf.local ~/.tmux.conf.local
 
+# Jujutsu (jj)
+install-jj: ~/.config/jj/config.toml
+
+~/.config/jj/config.toml: $(mkfile_dir)/jj/config.toml
+	mkdir -p ~/.config/jj
+	ln -sfn $(mkfile_dir)/jj/config.toml ~/.config/jj/config.toml
+
 # All
-install: install-bash install-zsh install-vim install-nvim install-screen install-tmux
+install: install-bash install-zsh install-vim install-nvim install-screen install-tmux install-jj
 
 clean:
-	@for f in ~/.zshrc ~/.oh-my-zsh/custom/themes/agnoster-bluewres.zsh-theme ~/.vimrc ~/.vim ~/.config/nvim ~/.screenrc ~/.tmux.conf ~/.tmux.conf.local; do \
+	@for f in ~/.zshrc ~/.oh-my-zsh/custom/themes/agnoster-bluewres.zsh-theme ~/.vimrc ~/.vim ~/.config/nvim ~/.config/jj/config.toml ~/.screenrc ~/.tmux.conf ~/.tmux.conf.local; do \
 		if [ -L "$$f" ]; then rm -v "$$f"; fi; \
 	done
 
-.PHONY: default install clean install-bash install-zsh install-vim install-nvim install-screen install-tmux
+.PHONY: default install clean install-bash install-zsh install-vim install-nvim install-screen install-tmux install-jj

@@ -48,9 +48,30 @@ edit-args = ["-f", "-d", "$left", "$right"]
 
 [aliases]
 # Advance the closest ancestor bookmark to the nearest non-empty described commit
-tug = ["bookmark", "move", "--from", "closest_bookmark(@)", "--to", "closest_pushable(@)"]
+tug = [
+  "bookmark",
+  "move",
+  "--from",
+  "closest_bookmark(@)",
+  "--to",
+  "closest_pushable(@)",
+]
 l = ["log"]
 la = ["log", "-r", "all()"]
 s = ["status"]
 # Built-in color-words diff fallback when structural difftastic output isn't needed
 cw = ["diff", "--color-words"]
+# Run repo test suite (e.g. `jj check` before pushing)
+check = ["util", "exec", "--", "make", "test"]
+
+[fix.tools.stylua]
+command = ["stylua", "--stdin-filepath", "$path", "-"]
+patterns = ["glob:'**/*.lua'"]
+
+[fix.tools.shfmt]
+command = ["shfmt", "-filename", "$path", "-"]
+patterns = ["glob:'**/*.sh'", "glob:'.githooks/*'"]
+
+[fix.tools.taplo]
+command = ["taplo", "fmt", "--stdin-filepath", "$path", "-"]
+patterns = ["glob:'**/*.toml'"]
